@@ -33,9 +33,10 @@ Run `uv run retail-ml fetch` (or download manually to `data/raw/online_retail_ii
 | Exact duplicate rows dropped | 34,335 | Identical across all 8 columns |
 | Cancelled invoices (`Invoice` starts with `C`) | 19,104 | Excluded from gross demand |
 | Non-positive quantity (`<= 0` or null) | 22,496 | Overlaps cancellations |
-| Non-positive unit price (`<= 0` or null) | 6,019 | Zero-price adjustments and bad debt |
-| Non-product `StockCode` values | 5,979 | `POST`, `DOT`, `M`, `C2`, `D`, `S`, `BANK CHARGES`, `ADJUST*`, `AMAZONFEE`, `DCGS*`, `GIFT*`, `PADS`, `CRUK`, `TEST*` |
+| Non-positive unit price (`<= 0` or null) | 6,019 | Zero-price adjustments and bad debt (overlaps other filters) |
+| Non-product `StockCode` values | 5,979 | `POST`, `DOT`, `M`, `C2`, `D`, `S`, `BANK CHARGES`, `ADJUST*`, `AMAZONFEE`, `DCGS*`, `GIFT*`, `PADS`, `CRUK`, `TEST*` (overlaps other filters) |
 | Invalid invoice dates | 0 | None present |
+| Total removed by overlapping filters (post-dedup) | 29,822 | Union of the 4 filter masks on 1,033,036 deduplicated rows (individual counts sum to 53,598 due to overlap) |
 | Clean transaction rows retained | 1,003,214 | 4,707 unique SKUs, 11,187,774 units |
 | Missing `Customer ID` in clean rows | 226,637 | **Retained** because guest orders consume physical inventory (`n_customers` counts identified customers only) |
 | Partial final week `2011-12-05` dropped | 17,225 | Ends Friday `2011-12-09` (5 of 7 days) |
