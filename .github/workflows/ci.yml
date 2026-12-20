@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
 
@@ -30,18 +30,28 @@ jobs:
           uv run ruff format --check .
 
       - name: Type check
-        run: uv run mypy
+        run: uv run mypy src tests
 
       - name: Run unit tests with coverage
         run: uv run pytest --cov=retail_ml --cov-report=term-missing
 
-      - name: CLI smoke run on synthetic fixture
+      - name: CLI smoke run on synthetic fixture, plan, and HTML report
         run: |
           uv run retail-ml run \
             --config configs/ci_smoke.yaml \
             --input tests/fixtures/synthetic_weekly.csv \
             --no-figures \
             --source-label synthetic_ci_fixture
+          uv run retail-ml plan \
+            --input examples/sample_orders.csv \
+            --output reports/reorder_plan.csv
+          uv run retail-ml report \
+            --reports-dir reports \
+            --output reports/dashboard.html
           test -f reports/monitor_report.json
           test -f reports/monitor_report.md
           test -f reports/simulation_summary.csv
+          test -f reports/quantile_sweep.csv
+          test -f reports/abc_xyz_metrics.csv
+          test -f reports/reorder_plan.csv
+          test -f reports/dashboard.html

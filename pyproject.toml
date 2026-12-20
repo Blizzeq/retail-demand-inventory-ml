@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "retail-demand-inventory-ml"
-version = "0.1.0"
+version = "1.0.0"
 description = "Weekly SKU-level probabilistic demand forecasting and lost-sales (R, S) inventory simulation on UCI Online Retail II."
 readme = "README.md"
 license = { file = "LICENSE" }

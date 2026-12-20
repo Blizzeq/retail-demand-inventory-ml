@@ -35,21 +35,28 @@ def sha256_file(path: Path) -> str:
 
 
 def download_zip(url: str, raw_dir: Path, overwrite: bool = False) -> Path:
-    """Download the UCI Online Retail II zip archive if missing."""
+    """Download the UCI Online Retail II zip archive atomically if missing."""
     raw_dir.mkdir(parents=True, exist_ok=True)
     zip_path = raw_dir / "online_retail_ii.zip"
     if zip_path.exists() and not overwrite:
         logger.info("Using cached archive at %s", zip_path)
         return zip_path
 
+    tmp_path = raw_dir / ".online_retail_ii.zip.part"
     logger.info("Downloading %s -> %s", url, zip_path)
-    req = urllib.request.Request(url, headers={"User-Agent": "retail-demand-inventory-ml/0.1"})
-    with urllib.request.urlopen(req, timeout=120) as resp, zip_path.open("wb") as out:
-        while True:
-            chunk = resp.read(1 << 20)
-            if not chunk:
-                break
-            out.write(chunk)
+    req = urllib.request.Request(url, headers={"User-Agent": "retail-demand-inventory-ml/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp, tmp_path.open("wb") as out:
+            while True:
+                chunk = resp.read(1 << 20)
+                if not chunk:
+                    break
+                out.write(chunk)
+        tmp_path.replace(zip_path)
+    except BaseException:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        raise
     return zip_path
 
 

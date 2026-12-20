@@ -60,6 +60,7 @@ class SimulationConfig:
     initial_cover_weeks: float
     sensitivity_ratios: tuple[float, ...]
     sensitivity_lead_times: tuple[int, ...]
+    sweep_quantiles: tuple[float, ...] = (0.50, 0.60, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95)
 
 
 @dataclass(frozen=True)
@@ -152,6 +153,10 @@ def load_config(path: str | Path) -> AppConfig:
             initial_cover_weeks=float(s["initial_cover_weeks"]),
             sensitivity_ratios=tuple(float(r) for r in s["sensitivity_ratios"]),
             sensitivity_lead_times=tuple(int(lt) for lt in s["sensitivity_lead_times"]),
+            sweep_quantiles=tuple(
+                float(q)
+                for q in s.get("sweep_quantiles", (0.50, 0.60, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95))
+            ),
         ),
         monitoring=MonitoringConfig(
             reference_weeks=int(mon["reference_weeks"]),

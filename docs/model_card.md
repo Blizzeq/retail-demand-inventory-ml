@@ -2,7 +2,7 @@
 
 ## Intended Use
 
-Educational and portfolio demonstration of SKU-level probabilistic demand forecasting connected directly to a lost-sales periodic-review `(R, S)` inventory simulator. Not intended for live ERP replenishment without supplier constraints, MOQ/case-pack rounding, promotion calendars, and stockout-censoring correction.
+Portfolio and research tool for SKU-level probabilistic demand forecasting connected to a lost-sales periodic-review `(R, S)` inventory simulator, plus a lightweight BYO-CSV reorder planner (`retail-ml plan`) and offline HTML report (`retail-ml report`). Not intended for live ERP replenishment without supplier constraints, MOQ/case-pack rounding, promotion calendars, and stockout-censoring correction.
 
 ## Models Compared
 

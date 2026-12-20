@@ -307,3 +307,94 @@ def plot_sku_error_and_forecast(
     fig.savefig(out_path, dpi=160, bbox_inches="tight")
     plt.close(fig)
     return out_path
+
+
+def plot_newsvendor_vs_lost_sales(
+    quantile_sweep: pd.DataFrame,
+    out_path: Path,
+) -> Path:
+    """Plot total simulated cost vs policy quantile against single-period Newsvendor q*."""
+    _apply_style()
+    ratios = sorted(quantile_sweep["b_over_h"].unique().tolist())
+    n_panels = max(len(ratios), 1)
+    fig, axes = plt.subplots(1, n_panels, figsize=(4.5 * n_panels, 4.4), sharey=False)
+    axes_list = [axes] if n_panels == 1 else list(axes)
+
+    for ax, ratio in zip(axes_list, ratios, strict=True):
+        sub = quantile_sweep.loc[quantile_sweep["b_over_h"] == ratio]
+        q_star = float(ratio) / (float(ratio) + 1.0)
+        ax.axvline(
+            q_star,
+            color="#DC2626",
+            linestyle="--",
+            linewidth=1.5,
+            label="Newsvendor q* = b/(b+h)",
+        )
+        for model_name in ("lightgbm_quantile", "moving_avg_normal"):
+            msub = sub.loc[sub["model"] == model_name].sort_values("policy_quantile")
+            if msub.empty:
+                continue
+            q_vals = msub["policy_quantile"].to_numpy(dtype=float)
+            c_vals = msub["total_cost"].to_numpy(dtype=float) / 1000.0
+            ax.plot(
+                q_vals,
+                c_vals,
+                color=MODEL_COLORS.get(model_name, "#475569"),
+                marker="o",
+                linewidth=2.0,
+                label=MODEL_LABELS.get(model_name, model_name),
+            )
+            if model_name == "lightgbm_quantile":
+                best_idx = int(np.argmin(c_vals))
+                best_q = float(q_vals[best_idx])
+                best_c = float(c_vals[best_idx])
+                ax.scatter(
+                    [best_q],
+                    [best_c],
+                    color="#1D4ED8",
+                    edgecolor="white",
+                    s=110,
+                    zorder=5,
+                    label="LGB min cost",
+                )
+                x_off = 24 if best_q < 0.55 else 0
+                ax.annotate(
+                    f"min @ {best_q:.2f}\n({best_c:.0f}k)",
+                    xy=(best_q, best_c),
+                    xytext=(x_off, -28),
+                    textcoords="offset points",
+                    ha="center",
+                    fontsize=8.2,
+                    color="#1E3A8A",
+                    fontweight="bold",
+                )
+        ax.set_title(f"b / h = {float(ratio):.0f}")
+        ax.set_xlabel("Order-up-to quantile q")
+        if ax is axes_list[0]:
+            ax.set_ylabel("Total simulated cost (thousands)")
+        ax.set_xlim(0.47, 0.98)
+        y_min, y_max = ax.get_ylim()
+        span = max(y_max - y_min, 100.0)
+        ax.set_ylim(y_min - span * 0.22, y_max + span * 0.08)
+
+    handles, labels = axes_list[0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.05),
+        ncol=4,
+        frameon=False,
+        fontsize=9.0,
+    )
+    fig.suptitle(
+        "Empirical Cost-Minimizing Quantile vs Single-Period Newsvendor q* = b / (b + h)",
+        fontsize=12.5,
+        fontweight="bold",
+        y=1.03,
+    )
+    fig.tight_layout(rect=(0.0, 0.04, 1.0, 1.0))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
