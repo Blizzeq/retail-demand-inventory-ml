@@ -1,0 +1,79 @@
+seed: 42
+
+data:
+  url: "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  weekly_panel_path: "data/processed/weekly_demand.parquet"
+  audit_path: "data/processed/data_audit.json"
+  drop_incomplete_last_week: true
+  # Non-product StockCodes identified from UCI Online Retail II audit (populated/verified by fetch).
+  excluded_stock_codes:
+    - "POST"
+    - "DOT"
+    - "M"
+    - "BANK CHARGES"
+    - "D"
+    - "S"
+    - "ADJUST"
+    - "ADJUST2"
+    - "C2"
+    - "CRUK"
+    - "PADS"
+    - "B"
+    - "DCGS"
+    - "DCGSSBOY"
+    - "DCGSSGIRL"
+    - "GIFT"
+    - "SP1002"
+    - "AMAZONFEE"
+
+cohort:
+  # SKU selection uses ONLY history strictly on or before train_end_week (no survivorship leakage).
+  min_active_weeks: 30
+  min_total_units: 200
+  max_skus: 300
+
+problem:
+  # Review period R=1 week, lead time L=1 week -> order placed end of week t arrives start of week t+2.
+  review_period_weeks: 1
+  lead_time_weeks: 1
+  # Evaluation spans the final N complete weeks in chronological order.
+  eval_weeks: 26
+  # Refit cadence across the evaluation window (in weeks).
+  refit_every_weeks: 2
+  # Newsvendor costs per unit (consistent units per cycle: holding cost per unit per week).
+  holding_cost_per_unit: 1.0
+  stockout_cost_per_unit: 4.0
+  quantiles: [0.50, 0.80, 0.90]
+  target_quantile: 0.80
+
+models:
+  lightgbm:
+    n_estimators: 250
+    learning_rate: 0.05
+    num_leaves: 31
+    min_child_samples: 25
+    subsample: 0.85
+    subsample_freq: 1
+    colsample_bytree: 0.85
+    reg_alpha: 0.1
+    reg_lambda: 1.0
+    n_jobs: 1
+  ridge:
+    alpha: 10.0
+
+simulation:
+  # Initial on-hand inventory in weeks of training-period mean demand (identical for all policies).
+  initial_cover_weeks: 2.0
+  sensitivity_ratios: [2.0, 4.0, 9.0]
+  sensitivity_lead_times: [1, 2]
+
+monitoring:
+  reference_weeks: 12
+  current_weeks: 8
+  psi_warn_threshold: 0.10
+  psi_alert_threshold: 0.25
+  coverage_tolerance: 0.08
+  reports_dir: "reports"
+  figures_dir: "docs/figures"

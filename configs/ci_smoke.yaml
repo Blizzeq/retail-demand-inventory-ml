@@ -1,0 +1,55 @@
+seed: 42
+
+data:
+  url: "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  weekly_panel_path: "tests/fixtures/synthetic_weekly.csv"
+  audit_path: "data/processed/data_audit.json"
+  drop_incomplete_last_week: true
+  excluded_stock_codes:
+    - "POST"
+    - "DOT"
+    - "M"
+
+cohort:
+  min_active_weeks: 20
+  min_total_units: 100
+  max_skus: 12
+
+problem:
+  review_period_weeks: 1
+  lead_time_weeks: 1
+  eval_weeks: 12
+  refit_every_weeks: 4
+  holding_cost_per_unit: 1.0
+  stockout_cost_per_unit: 4.0
+  quantiles: [0.50, 0.80, 0.90]
+  target_quantile: 0.80
+
+models:
+  lightgbm:
+    n_estimators: 40
+    learning_rate: 0.08
+    num_leaves: 15
+    min_child_samples: 10
+    subsample: 0.9
+    subsample_freq: 1
+    colsample_bytree: 0.9
+    n_jobs: 1
+  ridge:
+    alpha: 10.0
+
+simulation:
+  initial_cover_weeks: 2.0
+  sensitivity_ratios: [2.0, 4.0, 9.0]
+  sensitivity_lead_times: [1, 2]
+
+monitoring:
+  reference_weeks: 12
+  current_weeks: 8
+  psi_warn_threshold: 0.10
+  psi_alert_threshold: 0.25
+  coverage_tolerance: 0.08
+  reports_dir: "reports"
+  figures_dir: "docs/figures"

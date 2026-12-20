@@ -1,0 +1,59 @@
+name: Weekly Shadow Monitor
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Cache UCI raw archive
+        uses: actions/cache@v4
+        with:
+          path: data/raw/online_retail_ii.zip
+          key: uci-online-retail-ii-v1
+
+      - name: Fetch dataset and run shadow monitor
+        run: |
+          set -euo pipefail
+          if uv run retail-ml fetch --config configs/default.yaml; then
+            uv run retail-ml monitor \
+              --config configs/default.yaml \
+              --source-label uci_online_retail_ii
+          else
+            echo "::warning::UCI download failed; falling back to synthetic fixture."
+            uv run retail-ml monitor \
+              --config configs/ci_smoke.yaml \
+              --input tests/fixtures/synthetic_weekly.csv \
+              --source-label synthetic_fallback_fixture
+          fi
+
+      - name: Publish step summary
+        run: cat reports/monitor_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload monitor artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-monitor-report
+          path: |
+            reports/monitor_report.json
+            reports/monitor_report.md
+            reports/forecast_metrics.csv
+            reports/simulation_summary.csv
+          retention-days: 30
