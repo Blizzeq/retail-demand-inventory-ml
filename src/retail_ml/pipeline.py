@@ -14,6 +14,7 @@ from retail_ml.data.schemas import validate_predictions, validate_weekly_panel
 from retail_ml.evaluation import (
     assign_abc_xyz,
     assign_volume_tiers,
+    empirical_coverage,
     pinball_loss,
     score_by_abc_xyz,
     score_by_volume_tier,
@@ -36,9 +37,13 @@ from retail_ml.models.predictors import (
 )
 from retail_ml.monitoring import build_monitor_report, write_monitor_outputs
 from retail_ml.plots import (
+    plot_abc_xyz_heatmap,
+    plot_calibration_and_drift,
     plot_inventory_cost_tradeoff,
     plot_newsvendor_vs_lost_sales,
+    plot_sku_delta_distribution,
     plot_sku_error_and_forecast,
+    plot_sku_inventory_replay,
     plot_walkforward_metrics,
 )
 from retail_ml.simulation.backtest import SimulationResult, run_backtest
@@ -257,8 +262,8 @@ def run_quantile_sweep(
     initial_inventory: dict[str, float],
     protection_window: int,
     cfg: AppConfig,
-) -> pd.DataFrame:
-    """Evaluate empirical cost-minimizing order-up-to quantile vs Newsvendor q* = b/(b+h)."""
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Evaluate empirical cost-minimizing quantile and reliability curve vs Newsvendor q*."""
     origins = sorted(eval_origins)
     sweep_q = tuple(sorted({round(float(q), 4) for q in cfg.simulation.sweep_quantiles}))
     refit_step = max(1, cfg.problem.refit_every_weeks)
@@ -298,6 +303,23 @@ def run_quantile_sweep(
 
     sweep_preds = pd.concat(pred_chunks, ignore_index=True)
 
+    cal_rows: list[dict[str, Any]] = []
+    for model_name, grp in sweep_preds.groupby("model", sort=True):
+        y_true = grp["target_sum"].to_numpy(dtype=float)
+        for q in sweep_q:
+            y_hat = grp[f"q_{q:.2f}"].to_numpy(dtype=float)
+            cal_rows.append(
+                {
+                    "model": str(model_name),
+                    "policy_quantile": float(q),
+                    "empirical_coverage": empirical_coverage(y_true, y_hat),
+                    "pinball_loss": pinball_loss(y_true, y_hat, float(q)),
+                }
+            )
+    calibration_df = (
+        pd.DataFrame(cal_rows).sort_values(["model", "policy_quantile"]).reset_index(drop=True)
+    )
+
     rows: list[pd.DataFrame] = []
     for q in sweep_q:
         col = f"q_{q:.2f}"
@@ -321,11 +343,12 @@ def run_quantile_sweep(
             df_q["newsvendor_q_star"] = float(ratio) / (float(ratio) + 1.0)
             rows.append(df_q)
 
-    return (
+    sweep_df = (
         pd.concat(rows, ignore_index=True)
         .sort_values(["b_over_h", "model", "policy_quantile"])
         .reset_index(drop=True)
     )
+    return sweep_df, calibration_df
 
 
 def run_full_pipeline(
@@ -425,6 +448,7 @@ def run_full_pipeline(
 
     sensitivity_df = pd.DataFrame()
     quantile_sweep_df = pd.DataFrame()
+    calibration_df = pd.DataFrame()
     if run_sensitivity:
         sensitivity_df = run_sensitivity_suite(
             weekly_panel=weekly_panel,
@@ -437,7 +461,7 @@ def run_full_pipeline(
         )
         sensitivity_df.to_csv(reports_dir / "sensitivity_summary.csv", index=False)
 
-        quantile_sweep_df = run_quantile_sweep(
+        quantile_sweep_df, calibration_df = run_quantile_sweep(
             dense_panel=dense_panel,
             features_df=features_df,
             eval_origins=eval_origins,
@@ -446,6 +470,7 @@ def run_full_pipeline(
             cfg=cfg,
         )
         quantile_sweep_df.to_csv(reports_dir / "quantile_sweep.csv", index=False)
+        calibration_df.to_csv(reports_dir / "quantile_calibration.csv", index=False)
 
     monitor_report = build_monitor_report(
         features_df=features_df,
@@ -480,6 +505,28 @@ def run_full_pipeline(
             cfg.problem.target_quantile,
             figs_dir / "sku_error_and_forecast.png",
         )
+        if not abc_xyz_metrics.empty:
+            plot_abc_xyz_heatmap(abc_xyz_metrics, figs_dir / "abc_xyz_heatmap.png")
+        if not sku_breakdown.empty:
+            _, picked_skus = plot_sku_inventory_replay(
+                sim_result.weekly_ledger,
+                predictions,
+                sku_breakdown,
+                figs_dir / "sku_inventory_replay.png",
+            )
+            replay_ledger = sim_result.weekly_ledger.loc[
+                sim_result.weekly_ledger["stock_code"].isin(picked_skus)
+                & sim_result.weekly_ledger["model"].isin(["lightgbm_quantile", "moving_avg_normal"])
+            ]
+            replay_ledger.to_csv(reports_dir / "sku_ledger_replay.csv", index=False)
+            plot_sku_delta_distribution(sku_breakdown, figs_dir / "sku_delta_distribution.png")
+        if not calibration_df.empty:
+            plot_calibration_and_drift(
+                calibration_df,
+                features_df,
+                monitor_report,
+                figs_dir / "calibration_and_drift.png",
+            )
 
     # Save concise run metadata summary.
     meta = {
@@ -515,6 +562,7 @@ def run_full_pipeline(
         "simulation_summary": sim_result.summary,
         "sensitivity_summary": sensitivity_df,
         "quantile_sweep": quantile_sweep_df,
+        "quantile_calibration": calibration_df,
         "monitor_report": monitor_report,
         "sku_win_rate_vs_ma": lgb_win_rate,
     }

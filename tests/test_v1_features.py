@@ -136,4 +136,9 @@ def test_lead_time_sweep_reselects_cohort_strictly_at_l2_cutoff(tmp_path: Path) 
     assert not res["quantile_sweep"].empty
     assert not res["abc_xyz_metrics"].empty
     assert (tmp_path / "f" / "newsvendor_vs_lost_sales.png").exists()
+    assert (tmp_path / "f" / "abc_xyz_heatmap.png").exists()
+    assert (tmp_path / "f" / "sku_inventory_replay.png").exists()
+    assert (tmp_path / "f" / "sku_delta_distribution.png").exists()
+    assert (tmp_path / "f" / "calibration_and_drift.png").exists()
+    assert not res["quantile_calibration"].empty
     assert np.isfinite(res["quantile_sweep"]["total_cost"].to_numpy()).all()
