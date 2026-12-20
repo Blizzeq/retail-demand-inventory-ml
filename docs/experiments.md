@@ -83,7 +83,7 @@ Note that at `b / h = 4`, the 8-quantile LightGBM sweep reports `2,467,181` at `
 
 ## Honest Failure Modes
 
-1. **Simple heuristic still wins on ~1 in 3 SKUs.** At the SKU level (`L = 1`, `b / h = 4`), `lightgbm_quantile` beats `moving_avg_normal` on **203 / 300 SKUs (67.67%)**, leaving **97 / 300 SKUs (32.33%)** where `MA(4) + Normal` ties or wins (notably `AX` and `CZ` head-to-head).
+1. **Simple heuristic still wins on ~1 in 3 SKUs.** At the SKU level (`L = 1`, `b / h = 4`), `lightgbm_quantile` beats `moving_avg_normal` on **203 / 300 SKUs (67.67%)**, leaving **97 / 300 SKUs (32.33%)** where `MA(4) + Normal` ties or wins (notably `AX` and `CZ`). In `CZ` (44 SKUs), median SKU cost delta is `0.0` and two SKUs (`18007` at `-46,476` and `84568` at `-15,105`) drive `61,581 / 64,589` (`95.3%`) of LightGBM's aggregate `CZ` savings.
 2. **Median under-prediction bias.** `lightgbm_quantile` has `bias_p50 = -54.50` units vs `-10.23` for `moving_avg_normal`, reflecting right-skewed demand in `log1p` space and sudden Q4 wholesale bulk orders.
 3. **Global residual calibration fails on Ridge.** Applying one homoscedastic residual quantile in `log1p` space severely under-covers high-volume SKUs (`66.0%` coverage vs `80.2%` on low-volume SKUs), pushing cost `+30.66%` above `MA(4) + Normal`.
 4. **Lower fill rate than `moving_avg_normal`.** LightGBM wins on cost by reducing ending inventory (`183.1` vs `229.4` units), not by achieving higher fill rate (`81.98%` vs `82.54%`).

@@ -11,9 +11,9 @@ This is a portfolio and experimentation repo. The benchmark uses a single UK who
 
 ## What Surprised Us
 
-1. **The textbook Newsvendor quantile over-orders in multi-period lost sales.** Across `b / h` in `{2, 4, 9}`, the empirical cost-minimizing order-up-to quantile sat 0.10 to 0.17 below `q* = b / (b + h)` for both LightGBM and `MA(4) + Normal`. At `b / h = 4` (`q* = 0.80`), ordering to `q = 0.70` cut simulated LightGBM cost from **2,467k** to **2,331k** (**-5.53%**). Unsold units carry over and pay holding cost every week, while lost sales happen once and vanish.
+1. **The textbook Newsvendor quantile over-orders in multi-period lost sales.** Across `b / h` in `{2, 4, 9}`, the empirical cost-minimizing order-up-to quantile sat `0.10` to `0.17` below `q* = b / (b + h)` for LightGBM and `0.10` to `0.30` below `q*` for `MA(4) + Normal`. At `b / h = 4` (`q* = 0.80`), ordering to `q = 0.70` cut simulated LightGBM cost from **2,467k** to **2,331k** (**-5.53%**). Unsold units carry over and pay holding cost every week, while lost sales happen once and vanish.
 2. **Smooth top-selling SKUs do not need gradient boosting.** In causal ABC-XYZ segmentation, `MA(4) + Normal` beat LightGBM on the 5 `AX` items (`52,425` vs `54,278` total cost, `+3.5%` worse for LightGBM). LightGBM earned its gains on variable and lumpy `AY`, `AZ`, `BY`, `BZ`, and `CY` segments (`-10.5%` to `-15.6%` cost).
-3. **Aggregate cost and per-SKU win rate diverge on intermittent C-items.** On the 44 `CZ` SKUs, LightGBM cut total cost by **16.1%** by avoiding big over-order spikes, yet `MA(4) + Normal` beat it on **26 of 44** individual SKUs. Across all 300 SKUs, `MA(4) + Normal` still tied or beat LightGBM on **97 / 300 SKUs (32.3%)**.
+3. **Aggregate cost and per-SKU win rate diverge on intermittent C-items.** On the 44 `CZ` SKUs, LightGBM cut total cost by **16.1%** (`-64,589`), yet `MA(4) + Normal` tied or beat it on **26 of 44** SKUs (median SKU delta `0.0`); two SKUs (`18007` at `-46,476` and `84568` at `-15,105`) account for `95.3%` of the gain. Across all 300 SKUs, `MA(4) + Normal` still tied or beat LightGBM on **97 / 300 SKUs (32.3%)**.
 
 ![Empirical cost-minimizing quantile vs single-period Newsvendor q*](docs/figures/newsvendor_vs_lost_sales.png)
 
